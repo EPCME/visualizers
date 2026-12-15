@@ -241,11 +241,10 @@ button:disabled { opacity: .45; cursor: not-allowed; filter: none; }
   .fine { display: none; }
   .coarse { display: inline; }
   button.coarse { display: inline-block; }
-  .engraving g.note:hover { color: inherit; fill: inherit; } /* no sticky hover on touch */
 }
 .engraving .pages > svg { display: block; width: 100%; height: auto; }
 .engraving g.note { cursor: pointer; }
-.engraving g.note:hover { color: #2f5d8a; fill: #2f5d8a; }
+@media (hover: hover) { .engraving g.note:hover { color: #2f5d8a; fill: #2f5d8a; } } /* no sticky hover on touch */
 .engraving g.note.sel, .engraving g.note.sel * { fill: #c2410c; stroke: #c2410c; color: #c2410c; }
 .engraving g.note.hl, .engraving g.note.hl * { fill: #2563eb; stroke: #2563eb; color: #2563eb; }
 .engraving .band { position: absolute; border: 1.5px solid #2f5d8a; background: rgba(47, 93, 138, .12); pointer-events: none; }

@@ -111,18 +111,24 @@ export function mountEngraver(container, { onSelect, onStatus }) {
     changed();
   }
 
+  // Taps and clicks are handled on `click`, which every mobile browser fires once it has decided the touch
+  // was a tap rather than a scroll. Pointer events are only used to draw boxes.
+  let lastPointer = 'mouse';
+  let skipClick = false;
+
   pages.addEventListener('pointerdown', (e) => {
+    lastPointer = e.pointerType || 'mouse';
+    skipClick = false;
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     const touch = e.pointerType !== 'mouse';
     drag = { x: e.clientX, y: e.clientY, moved: false, id: e.pointerId, touch, canBox: !touch || boxMode };
-    if (drag.canBox) pages.setPointerCapture?.(e.pointerId);
+    if (drag.canBox) try { pages.setPointerCapture(e.pointerId); } catch {}
   });
   pages.addEventListener('pointermove', (e) => {
-    if (!drag || e.pointerId !== drag.id) return;
+    if (!drag || e.pointerId !== drag.id || !drag.canBox) return;
     const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
-    if (!drag.moved && Math.hypot(dx, dy) < (drag.touch ? 10 : 6)) return;
+    if (!drag.moved && Math.hypot(dx, dy) < (drag.touch ? 12 : 6)) return;
     drag.moved = true;
-    if (!drag.canBox) return; // touch without box mode: let the page scroll
     e.preventDefault();
     const r = container.getBoundingClientRect();
     Object.assign(band.style, {
@@ -138,25 +144,26 @@ export function mountEngraver(container, { onSelect, onStatus }) {
     const d = drag;
     drag = null;
     band.hidden = true;
-    if (cancelled) return;
-    if (d.moved) {
-      if (!d.canBox) return;
-      const box = { l: Math.min(e.clientX, d.x), r: Math.max(e.clientX, d.x), t: Math.min(e.clientY, d.y), b: Math.max(e.clientY, d.y) };
-      let added = 0;
-      for (const { g, r: nb } of noteRects()) {
-        if (nb.right >= box.l && nb.left <= box.r && nb.bottom >= box.t && nb.top <= box.b && !selected.has(g.id)) {
-          selected.add(g.id);
-          added++;
-        }
+    if (cancelled || !d.moved || !d.canBox) return;
+    skipClick = true; // a box drag, not a tap
+    const box = { l: Math.min(e.clientX, d.x), r: Math.max(e.clientX, d.x), t: Math.min(e.clientY, d.y), b: Math.max(e.clientY, d.y) };
+    let added = 0;
+    for (const { g, r: nb } of noteRects()) {
+      if (nb.right >= box.l && nb.left <= box.r && nb.bottom >= box.t && nb.top <= box.b && !selected.has(g.id)) {
+        selected.add(g.id);
+        added++;
       }
-      if (added) changed();
-      return;
     }
-    const g = nearestNote(e.clientX, e.clientY, d.touch ? 24 : 10);
-    if (g) toggle(g);
+    if (added) changed();
   };
   pages.addEventListener('pointerup', (e) => finish(e, false));
   pages.addEventListener('pointercancel', (e) => finish(e, true));
+  pages.addEventListener('click', (e) => {
+    if (skipClick) { skipClick = false; return; }
+    const touch = lastPointer !== 'mouse';
+    const g = e.target.closest?.('g.note') ?? nearestNote(e.clientX, e.clientY, touch ? 28 : 10);
+    if (g) toggle(g);
+  });
 
   function setBoxMode(on) {
     boxMode = on;
