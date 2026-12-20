@@ -280,3 +280,6 @@ button:disabled { opacity: .45; cursor: not-allowed; filter: none; }
 @media (prefers-color-scheme: dark) { .site-header h1 { color: #c9a8ef; } }
 @media (max-width: 520px) { .site-header .logo { width: 84px; height: 84px; } }
 .boxes .bx-hold { stroke: var(--ink); stroke-width: 2; stroke-dasharray: 4 3; }
+/* Stick notation: a note hidden in the score (MusicXML print-object="no", as MuseScore writes invisible notes) keeps
+   its stem and flag, so rhythms written with hidden noteheads still read. Verovio hides the whole note group. */
+.engraving g.note[visibility="hidden"] :is(.stem, .flag) { visibility: visible; }
