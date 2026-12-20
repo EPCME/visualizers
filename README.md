@@ -54,6 +54,8 @@ rest = (rest)              // every other rest
 
 A note matches its exact duration with dots, then the same duration without dots, then (for rests) `rest`, then `*`. With **Merge tied notes** on, a tied chain counts as its total length.
 
+**Boxes.** A rhythm mapping with the line `style = boxes` (the *Boxes* presets) draws each measure as a row of squares, one per beat: the time signature's top number of them, each worth its bottom number. A beat with one note keeps its square whole and gets an ×. Shorter notes cut the square with a diagonal from lower left to upper right, and each half that still holds more than one note is cut again by a parallel line: once for eighths in 4/4, twice for sixteenths. Every cut splits the area in half. Each note gets an × sized to fit its piece, and rests and gaps leave their piece empty. The held part of a dotted note gets a dash. A note that starts on a beat and fills two or more beats gets one × across them, like a whole note in 4/4. With a selection, every measure holding a selected note is drawn whole. Any duration rules alongside `style = boxes` add their words under the boxes. Pickup bars are lined up with the last beats of the measure. Tuplets are approximated: past five cuts, a piece shows the note that starts in it.
+
 See `examples/` for a sample score and mappings.
 
 ## Develop
@@ -63,6 +65,7 @@ Serve the folder with any static server, for example `python3 -m http.server`, a
 - `src/musicxml.js`: MusicXML and `.mxl` parsing (DOMParser plus a tiny zip reader using `DecompressionStream`)
 - `src/mapping.js`: mapping-file parsing and pitch resolution
 - `src/rhythm.js`: duration keys and resolution
+- `src/boxes.js`: the boxes style of the rhythmic pattern (beat squares cut diagonally, × per note)
 - `src/kinds.js`: the renderings (melodic, rhythmic): their keys, presets and what each event shows. Add one here to get another rendering
 - `src/view.js`: selection filtering, pitch-range sections, coalescing
 - `src/engrave.js`: Verovio engraving (CDN, pinned 6.3.0) and note selection

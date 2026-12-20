@@ -11,9 +11,10 @@
 //   presets               [{ url, label }]
 //   tokens(notes, rules, o)  what one event shows: [{ note, name, detail, text, image, key }]
 //   sig(tokens)           identity for coalescing repeats, or null to never coalesce
+//   style(rules)          optional: 'boxes' to draw the rendering as beat boxes (boxes.js) instead of tokens
 
 import { resolve, noteName, normaliseKey } from './mapping.js';
-import { resolveRhythm, normaliseRhythmKey, RHYTHM_SUGGESTIONS } from './rhythm.js';
+import { resolveRhythm, normaliseRhythmKey, rhythmStyle, RHYTHM_SUGGESTIONS } from './rhythm.js';
 
 const dotted = (note) => (note.type ? ` (${note.type}${'.'.repeat(note.dots)})` : '');
 
@@ -69,7 +70,10 @@ export const RHYTHMIC = {
   presets: [
     { url: 'examples/rhythm-kodaly.txt', label: 'Kodály syllables (quarter = ta, eighth = ti…)' },
     { url: 'examples/rhythm-beats.txt', label: 'Beats (quarter = 1, half = 2…)' },
+    { url: 'examples/rhythm-boxes.txt', label: 'Boxes (one square per beat, × for each note)' },
+    { url: 'examples/rhythm-boxes-kodaly.txt', label: 'Boxes with Kodály syllables' },
   ],
+  style: rhythmStyle,
   // A chord is one rhythmic event, so it gets one token. Its notes share a duration; the first one speaks for it.
   tokens(notes, rules, o) {
     const note = notes[0];

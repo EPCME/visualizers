@@ -1,0 +1,3 @@
+# Draw the rhythm as boxes: one square per beat (the top number of the time signature),
+# cut diagonally for notes shorter than a beat, with an × for each note and a gap for each rest.
+style = boxes

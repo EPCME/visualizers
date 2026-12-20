@@ -70,9 +70,11 @@ const kids = (el, name) => [...el.children].filter((c) => c.localName === name);
 
 /**
  * Parse MusicXML text into:
- * { title, composer, xml, parts: [{ id, name, measures: [{ number, voices: [{ voice, events: [[note, ...chord], ...] }] }] }] }
- * Each note: { id, step, alter, octave, midi, rest, unpitched, duration, ql, type, dots, grace, tieStart, tieStop, tied?, staff, voice }
- * (ql is the length in quarter notes; `tied` is set on the first note of a tied chain, see linkTies)
+ * { title, composer, xml, parts: [{ id, name, measures: [{ number, implicit, time, voices: [{ voice, events: [[note, ...chord], ...] }] }] }] }
+ * Each note: { id, step, alter, octave, midi, rest, unpitched, duration, ql, offset, type, dots, grace, tieStart, tieStop, tied?, staff, voice }
+ * (ql is the length in quarter notes and offset where it starts, in quarter notes from the start of its measure;
+ * `tied` is set on the first note of a tied chain, see linkTies). `time` is the time signature in force,
+ * { beats, beatType }, or null when the score has none.
  * Every <note> gets an `id` attribute (kept if already present) so the engraved score can be linked back;
  * `xml` is the score re-serialised with those ids.
  */
@@ -122,23 +124,39 @@ export function parseMusicXml(xml) {
   const parts = [];
   for (const [id, measureEls] of partMeasures) {
     let divisions = 1; // <divisions> per quarter note; it carries over until an <attributes> changes it
+    let time = null; // likewise the time signature
     const measures = measureEls.map((mEl) => {
       const voices = new Map();
+      let pos = 0; // in divisions from the start of the measure; <backup> and <forward> move it
+      let lastOffset = 0;
       for (const el of mEl.children) {
         if (el.localName === 'attributes') {
           divisions = Number(text(el, ':scope > divisions')) || divisions;
+          const t = el.querySelector(':scope > time');
+          if (t) time = parseTime(t);
+          continue;
+        }
+        if (el.localName === 'backup' || el.localName === 'forward') {
+          const d = Number(text(el, ':scope > duration')) || 0;
+          pos = Math.max(0, pos + (el.localName === 'backup' ? -d : d));
           continue;
         }
         if (el.localName !== 'note') continue;
         const note = parseNote(el);
         note.ql = note.duration / divisions;
+        if (note.chord) {
+          note.offset = lastOffset;
+        } else {
+          note.offset = lastOffset = pos / divisions;
+          pos += note.duration;
+        }
         const vKey = (note.staff ? `${note.staff}:` : '') + note.voice;
         if (!voices.has(vKey)) voices.set(vKey, { voice: note.voice, staff: note.staff, events: [] });
         const events = voices.get(vKey).events;
         if (note.chord && events.length) events[events.length - 1].push(note);
         else events.push([note]);
       }
-      return { number: mEl.getAttribute('number'), voices: [...voices.values()] };
+      return { number: mEl.getAttribute('number'), implicit: mEl.getAttribute('implicit') === 'yes', time, voices: [...voices.values()] };
     });
     linkTies(measures);
     parts.push({ id, name: partNames.get(id) ?? id, measures });
@@ -172,6 +190,15 @@ function linkTies(measures) {
       }
     }
   }
+}
+
+/** <time> → { beats, beatType }. Additive signatures like 3+2/8 add up; <senza-misura> gives null. */
+function parseTime(el) {
+  const beats = text(el, ':scope > beats');
+  if (!beats) return null;
+  const sum = beats.split('+').reduce((a, b) => a + (Number(b) || 0), 0);
+  const beatType = Number(text(el, ':scope > beat-type'));
+  return sum > 0 && beatType > 0 ? { beats: sum, beatType } : null;
 }
 
 function parseNote(el) {

@@ -5,6 +5,7 @@ import { mountEngraver } from './engrave.js';
 import { packText, unpackText } from './share.js';
 import { mountEditor, rowsToText, rowsFromEntries } from './editor.js';
 import { KINDS } from './kinds.js';
+import { buildBoxes, boxesSvg, boxLabel } from './boxes.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -239,11 +240,13 @@ function renderOne(r, o) {
     return;
   }
 
-  const sections = buildView(state.score, r.rules, o, kind);
+  const boxes = kind.style?.(r.rules) === 'boxes';
+  r.out.copy.hidden = boxes;
+  const sections = boxes ? buildBoxes(state.score, o) : buildView(state.score, r.rules, o, kind);
   const usage = new Map(); // rule key → count
   let unmapped = 0;
   root.replaceChildren();
-  root.className = `r-render layout-${o.layout}`;
+  root.className = `r-render layout-${o.layout}${boxes ? ' boxed' : ''}`;
   const split = sections.length > 1;
 
   for (const { section, noteCount, parts } of sections) {
@@ -282,6 +285,19 @@ function renderOne(r, o) {
           const vEl = document.createElement('div');
           vEl.className = 'voice';
           if (m.voices.length > 1) vEl.dataset.voice = `v${v.voice}`;
+          if (boxes) {
+            // Words from the rest of the mapping (if any) go under the boxes.
+            const labels = new Map();
+            for (const ev of v.events) {
+              const l = boxLabel(r.rules, ev, o.mergeTies);
+              if (!l) continue;
+              labels.set(ev, l.text);
+              usage.set(l.key, (usage.get(l.key) ?? 0) + 1);
+            }
+            vEl.append(boxesSvg(v.events, m.time, (ev) => labels.get(ev) ?? null));
+            mEl.append(vEl);
+            continue;
+          }
           for (const ev of v.events) {
             for (const t of ev.notes) {
               if (t.key == null) { if (!t.note.rest) unmapped++; continue; }
@@ -301,6 +317,7 @@ function renderOne(r, o) {
   // Legend: rules in the order they appear in the mapping file, with how often each was used.
   legend.replaceChildren();
   for (const [key, { text, image }] of r.rules) {
+    if (key === 'style') continue; // a setting, not a duration
     const k = kind.keyLabel(key);
     const u = usage.get(key);
     const item = document.createElement('span');
@@ -478,7 +495,7 @@ function mountRendering(kind) {
   o('r-copy').addEventListener('click', (e) => {
     if (r.rules?.size) copy(asPlainText(r), e.currentTarget);
   });
-  r.out = { root: article, render: o('r-render'), legend: o('r-legend'), warnings: o('r-warnings'), empty: o('r-empty') };
+  r.out = { root: article, render: o('r-render'), legend: o('r-legend'), warnings: o('r-warnings'), empty: o('r-empty'), copy: o('r-copy') };
   $('renderings').append(article);
 
   renderings.push(r);
