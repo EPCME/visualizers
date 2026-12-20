@@ -1,8 +1,8 @@
-# visualizers
+# Extractables
 
-**Note Visualizer** shows every note of a MusicXML score as the text you've mapped it to. For example, every G might become "cheese".
+**Extractables**, from EPCME (Extractable Patterns in Choral Music Education), shows every note of a MusicXML score as the text you've mapped it to. For example, every G might become "cheese".
 
-It's a static, client-side-only app. There's no build step and no server. Files you choose never leave your browser.
+It's a static, client-side-only app built with Svelte and Vite. The build is a folder of static files, and there's no server. Files you choose never leave your browser.
 
 ## Use it
 
@@ -54,23 +54,34 @@ rest = (rest)              // every other rest
 
 A note matches its exact duration with dots, then the same duration without dots, then (for rests) `rest`, then `*`. With **Merge tied notes** on, a tied chain counts as its total length.
 
-**Boxes.** A rhythm mapping with the line `style = boxes` (the *Boxes* presets) draws each measure as a row of squares, one per beat: the time signature's top number of them, each worth its bottom number. A beat with one note keeps its square whole and gets an ×. Shorter notes cut the square with a diagonal from lower left to upper right, and each half that still holds more than one note is cut again by a parallel line: once for eighths in 4/4, twice for sixteenths. Every cut splits the area in half. Each note gets an × sized to fit its piece, and rests and gaps leave their piece empty. The held part of a dotted note gets a dash. A note that starts on a beat and fills two or more beats gets one × across them, like a whole note in 4/4. With a selection, every measure holding a selected note is drawn whole. Any duration rules alongside `style = boxes` add their words under the boxes. Pickup bars are lined up with the last beats of the measure. Tuplets are approximated: past five cuts, a piece shows the note that starts in it.
+**Boxes.** A rhythm mapping with the line `style = boxes` (the *Boxes* presets) draws each measure as a row of squares, one per beat: the time signature's top number of them, each worth its bottom number. A beat with one note keeps its square whole and gets an ×. Shorter notes cut the square with a diagonal from lower left to upper right, and each half that still holds more than one note is cut again by a parallel line: once for eighths in 4/4, twice for sixteenths. Every cut splits the area in half. Each note gets an × sized to fit its piece, and rests and gaps leave their piece empty. Tied notes are one sound. The cuts still follow the written notes, but one × spans the pieces of a tie, or of a dotted note, within a beat. The part held into later beats gets a dash. A note or tie that starts on a beat and fills two or more beats gets one × across them, like a whole note in 4/4. Ties are always joined this way, whatever **Merge tied notes** is set to. With a selection, every measure holding a selected note is drawn whole. Any duration rules alongside `style = boxes` add their words under the boxes. A tie is matched by its total length, and a dashed line follows its word for as long as it is held. Or add `syllables = ta ka ti ki` (the *counting syllables* preset) to name each note by where it starts in its beat instead: one syllable per equal division of the beat, so `ta` on the beat, `ka` a quarter of the way through, `ti` halfway and `ki` three quarters of the way. Eighths read *ta ti* and four sixteenths *ta ka ti ki*. Rests, and notes that start between those points, fall back to the duration rules. Pickup bars are lined up with the last beats of the measure. Tuplets are approximated: past five cuts, a piece shows the note that starts in it.
 
-See `examples/` for a sample score and mappings.
+See `public/examples/` for sample scores and mappings.
 
 ## Develop
 
-Serve the folder with any static server, for example `python3 -m http.server`, and open it in a browser. ES modules don't load over `file://`.
+```
+npm install
+npm run dev       # local dev server with hot reload
+npm run build     # static site in dist/
+npm run preview   # serve dist/ locally
+```
 
-- `src/musicxml.js`: MusicXML and `.mxl` parsing (DOMParser plus a tiny zip reader using `DecompressionStream`)
-- `src/mapping.js`: mapping-file parsing and pitch resolution
-- `src/rhythm.js`: duration keys and resolution
-- `src/boxes.js`: the boxes style of the rhythmic pattern (beat squares cut diagonally, × per note)
-- `src/kinds.js`: the renderings (melodic, rhythmic): their keys, presets and what each event shows. Add one here to get another rendering
-- `src/view.js`: selection filtering, pitch-range sections, coalescing
-- `src/engrave.js`: Verovio engraving (CDN, pinned 6.3.0) and note selection
-- `src/editor.js`: on-page rule editor (rows ↔ mapping text)
-- `src/app.js`: UI
+Pushing to `main` builds the site and publishes `dist/` to GitHub Pages (`.github/workflows/deploy.yml`). The repository's Pages source must be set to *GitHub Actions*.
+
+Files in `public/` are copied to the site as they are, at the same paths: the example scores and mappings (`examples/`), and the animal pictures that `examples/animals.txt` links to (`src/*.png`).
+
+- `src/App.svelte`: the page, its state, loading, share links
+- `src/components/`: the score panel, engraved score, mapping tabs, options, rendering cards, help
+- `src/lib/musicxml.js`: MusicXML and `.mxl` parsing (DOMParser plus a tiny zip reader using `DecompressionStream`)
+- `src/lib/mapping.js`: mapping-file parsing and pitch resolution
+- `src/lib/rhythm.js`: duration keys and resolution
+- `src/lib/boxes.js`: the boxes style of the rhythmic pattern (beat squares cut diagonally, × per note)
+- `src/lib/kinds.js`: the renderings (melodic, rhythmic): their keys, presets and what each event shows. Add one here to get another rendering
+- `src/lib/view.js`: selection filtering, pitch-range sections, coalescing
+- `src/lib/render.js`: draws a rendering's mapped view and legend
+- `src/lib/engrave.js`: Verovio engraving (CDN, pinned 6.3.0) and note selection
+- `src/lib/editor.js`: on-page rule editor (rows ↔ mapping text)
 
 
 ## Acknowledgements

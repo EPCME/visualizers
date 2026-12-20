@@ -6,8 +6,8 @@ let toolkitPromise = null;
 function loadToolkit() {
   toolkitPromise ??= (async () => {
     const [{ default: createModule }, { VerovioToolkit }] = await Promise.all([
-      import(`${VEROVIO}/verovio-module.mjs`),
-      import(`${VEROVIO}/verovio.mjs`),
+      import(/* @vite-ignore */ `${VEROVIO}/verovio-module.mjs`),
+      import(/* @vite-ignore */ `${VEROVIO}/verovio.mjs`),
     ]);
     return new VerovioToolkit(await createModule());
   })();

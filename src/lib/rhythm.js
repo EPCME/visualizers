@@ -5,6 +5,8 @@
 //   quarter rest     a quarter rest; "rest" alone covers every rest
 //   *                anything not matched by another rule
 //   style = boxes    not a duration: draws the pattern as boxes, one per beat (see boxes.js)
+//   syllables = ta ka ti ki
+//                    not a duration: with boxes, names each note by where it starts in its beat (see boxes.js)
 //
 // Lookup goes from most to least specific: the exact duration with its dots, then the same duration
 // without dots, then (for rests) "rest", then "*".
@@ -41,7 +43,7 @@ export function normaliseRhythmKey(raw) {
   key = key.replace(/double[ -]whole/, 'breve');
   if (/^(rest|r)$/.test(key)) return 'rest';
   if (/^(\*|default|other)$/.test(key)) return '*';
-  if (key === 'style') return 'style';
+  if (key === 'style' || key === 'syllables') return key;
   const m = /^(?:(double[ -]?dotted|dotted) )?([a-z0-9/-]+?)(\.{0,3})(?: (rest))?$/.exec(key);
   if (!m) return null;
   const type = typeOf(m[2]);
@@ -81,7 +83,7 @@ const labelOf = (d, rest = false) => d.label ?? durationLabel(d.type, d.dots, re
  * Returns { value: {text,image}|null, key, name } where key is the matching rule's key, or null.
  */
 export function resolveRhythm(allRules, note, mergeTies) {
-  const rules = new Map([...allRules].filter(([k, v]) => k !== 'style' && (v.text || v.image)));
+  const rules = new Map([...allRules].filter(([k, v]) => !SETTINGS.has(k) && (v.text || v.image)));
   const d = durationOf(note, mergeTies);
   const rest = !!note.rest;
   const name = labelOf(d, rest);
@@ -97,8 +99,19 @@ export function resolveRhythm(allRules, note, mergeTies) {
 /** Suggestions for the rule editor's key box. */
 export const RHYTHM_SUGGESTIONS = [
   'whole', 'dotted half', 'half', 'dotted quarter', 'quarter', 'dotted eighth', 'eighth', '16th', '32nd',
-  'whole rest', 'half rest', 'quarter rest', 'eighth rest', '16th rest', 'rest', '*', 'style',
+  'whole rest', 'half rest', 'quarter rest', 'eighth rest', '16th rest', 'rest', '*', 'style', 'syllables',
 ];
+
+/** Rule keys that are settings rather than durations. */
+export const SETTINGS = new Set(['style', 'syllables']);
+
+/**
+ * The syllables of a `syllables = ta ka ti ki` rule: one per equal division of the beat, in order, or null.
+ */
+export function rhythmSyllables(rules) {
+  const list = rules?.get('syllables')?.text.trim().split(/\s+/).filter(Boolean);
+  return list?.length ? list : null;
+}
 
 /** The rhythmic mapping's display style: 'boxes' when it has a `style = boxes` rule, else null (words and pictures). */
 export function rhythmStyle(rules) {

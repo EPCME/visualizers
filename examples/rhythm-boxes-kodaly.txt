@@ -1,9 +1,0 @@
-# Boxes, with Kodály syllables written under them. Any duration rule adds words under the boxes.
-style = boxes
-whole = ta
-dotted half = ta
-half = ta
-dotted quarter = ta
-quarter = ta
-eighth = ti
-16th = ki

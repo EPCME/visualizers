@@ -71,7 +71,7 @@ export const RHYTHMIC = {
     { url: 'examples/rhythm-kodaly.txt', label: 'Kodály syllables (quarter = ta, eighth = ti…)' },
     { url: 'examples/rhythm-beats.txt', label: 'Beats (quarter = 1, half = 2…)' },
     { url: 'examples/rhythm-boxes.txt', label: 'Boxes (one square per beat, × for each note)' },
-    { url: 'examples/rhythm-boxes-kodaly.txt', label: 'Boxes with Kodály syllables' },
+    { url: 'examples/rhythm-boxes-kodaly.txt', label: 'Boxes with counting syllables (ta ka ti ki)' },
   ],
   style: rhythmStyle,
   // A chord is one rhythmic event, so it gets one token. Its notes share a duration; the first one speaks for it.

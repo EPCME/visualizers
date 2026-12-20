@@ -272,3 +272,11 @@ button:disabled { opacity: .45; cursor: not-allowed; filter: none; }
 .boxes .bx-ev:hover .bx-mark { stroke: #ffe08a; }
 .boxes .bx-label { font: 600 13px system-ui, sans-serif; fill: var(--ink); }
 .boxed.layout-flow .part-body { gap: 6px; }
+
+/* ---- site header ---- */
+.site-header { display: flex; gap: 20px; align-items: center; }
+.site-header .logo { flex: none; width: 120px; height: 120px; border-radius: 12px; background: #fff; }
+.site-header h1 { color: #4b1a78; }
+@media (prefers-color-scheme: dark) { .site-header h1 { color: #c9a8ef; } }
+@media (max-width: 520px) { .site-header .logo { width: 84px; height: 84px; } }
+.boxes .bx-hold { stroke: var(--ink); stroke-width: 2; stroke-dasharray: 4 3; }

@@ -1,0 +1,5 @@
+# Boxes, with counting syllables under them. Each note is named by where it starts in its beat:
+# ta on the beat, ka a quarter of the way through, ti halfway, ki three quarters of the way.
+# List one syllable per equal division of the beat (e.g. "ta ti" for eighths only).
+style = boxes
+syllables = ta ka ti ki
