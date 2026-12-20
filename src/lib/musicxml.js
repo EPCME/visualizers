@@ -71,9 +71,10 @@ const kids = (el, name) => [...el.children].filter((c) => c.localName === name);
 /**
  * Parse MusicXML text into:
  * { title, composer, xml, parts: [{ id, name, measures: [{ number, implicit, time, voices: [{ voice, events: [[note, ...chord], ...] }] }] }] }
- * Each note: { id, step, alter, octave, midi, rest, unpitched, duration, ql, offset, type, dots, grace, tieStart, tieStop, tied?, staff, voice }
+ * Each note: { id, step, alter, octave, midi, rest, unpitched, duration, ql, offset, type, dots, grace, tieStart, tieStop, tied?,
+ *   slurStart, slurStop, slurred?, staff, voice }
  * (ql is the length in quarter notes and offset where it starts, in quarter notes from the start of its measure;
- * `tied` is set on the first note of a tied chain, see linkTies). `time` is the time signature in force,
+ * `tied` is set on the first note of a tied chain, see linkTies; `slurred` on the first note of a slur, see linkSlurs). `time` is the time signature in force,
  * { beats, beatType }, or null when the score has none.
  * Every <note> gets an `id` attribute (kept if already present) so the engraved score can be linked back;
  * `xml` is the score re-serialised with those ids.
@@ -159,6 +160,7 @@ export function parseMusicXml(xml) {
       return { number: mEl.getAttribute('number'), implicit: mEl.getAttribute('implicit') === 'yes', time, voices: [...voices.values()] };
     });
     linkTies(measures);
+    linkSlurs(measures);
     parts.push({ id, name: partNames.get(id) ?? id, measures });
   }
   return { title, composer, parts, xml: new XMLSerializer().serializeToString(doc) };
@@ -201,6 +203,33 @@ function parseTime(el) {
   return sum > 0 && beatType > 0 ? { beats: sum, beatType } : null;
 }
 
+/**
+ * Follow slurs through each voice (across barlines). The leading note (first non-rest) of the chord a slur starts
+ * on gets `slurred`: every chord under the slur, its own included. Slurs are told apart by their number.
+ */
+function linkSlurs(measures) {
+  const open = new Map(); // voice key → Map(slur number → [chord, …])
+  for (const m of measures) {
+    for (const v of m.voices) {
+      const vKey = `${v.staff || '1'}:${v.voice}`;
+      if (!open.has(vKey)) open.set(vKey, new Map());
+      const slurs = open.get(vKey);
+      for (const chord of v.events) {
+        if (chord.every((n) => n.grace)) continue;
+        for (const list of slurs.values()) list.push(chord);
+        for (const k of new Set(chord.flatMap((n) => n.slurStop))) {
+          const list = slurs.get(k);
+          if (!list) continue;
+          slurs.delete(k);
+          const lead = list[0].find((n) => !n.rest) ?? list[0][0];
+          if (list.length > 1) lead.slurred = list;
+        }
+        for (const k of new Set(chord.flatMap((n) => n.slurStart))) if (!slurs.has(k)) slurs.set(k, [chord]);
+      }
+    }
+  }
+}
+
 function parseNote(el) {
   const pitch = el.querySelector(':scope > pitch');
   const unpitched = el.querySelector(':scope > unpitched');
@@ -216,6 +245,8 @@ function parseNote(el) {
     dots: el.querySelectorAll(':scope > dot').length,
     tieStop: [...el.querySelectorAll(':scope > tie')].some((t) => t.getAttribute('type') === 'stop'),
     tieStart: [...el.querySelectorAll(':scope > tie')].some((t) => t.getAttribute('type') === 'start'),
+    slurStart: [...el.querySelectorAll(':scope > notations > slur[type="start"]')].map((s) => s.getAttribute('number') || '1'),
+    slurStop: [...el.querySelectorAll(':scope > notations > slur[type="stop"]')].map((s) => s.getAttribute('number') || '1'),
     voice: text(el, ':scope > voice') || '1',
     staff: text(el, ':scope > staff'),
   };

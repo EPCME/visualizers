@@ -5,7 +5,7 @@
 // A beat holding shorter notes is cut in half by a diagonal from its lower-left to its upper-right corner;
 // each half that still holds more than one note or rest is cut again by a parallel line, and so on, so an
 // eighth gets half a box and a sixteenth a quarter of one. Cuts split the area evenly. A note gets an × sized
-// to fit its piece; a rest, or a gap with nothing in it, leaves its piece empty. Tied notes are one sound: the
+// to fit its piece; a rest, or a gap with nothing in it, leaves its piece empty. Tied (or slurred) notes are one sound: the
 // cuts still follow the written notes, but one × spans every piece of the tie (and of a dotted note) in a beat,
 // and the part held over into later beats gets a dash. A note (or tie) that starts on a beat and lasts two or
 // more whole beats gets one × across all of them, as a whole note does in 4/4. A word under the boxes is
@@ -29,13 +29,35 @@ const voiceKey = (v) => `${staffOf(v)}:${v.voice}`;
  * Returns [{ section, noteCount, parts: [{ name, eventCount, measures: [{ number, time, voices: [{ voice, events }] }] }] }]
  * where each event is { start, end, rest, cont, chain, hold, ids, note } in quarter notes from the start of the
  * measure. cont: it carries on a tied note rather than starting one; chain: the id of the tie's first note (or the
- * event's own); hold: how much longer than this note its tie lasts.
+ * event's own); hold: how much longer than this note its tie lasts. A slur joins its notes just as a tie does:
+ * in stick notation the arc means the sound is held.
  */
 export function buildBoxes(score, o) {
   const selecting = o.selected.size > 0;
-  const headOf = new Map(); // note id → id of the first note of its tie
-  for (const part of score.parts) for (const m of part.measures) for (const v of m.voices) for (const chord of v.events) {
-    for (const n of chord) if (n.tied) for (const t of n.tied) headOf.set(t.id, n.id);
+  // Chains of notes heard as one sound: slurs, then ties (a tie inside a slur stays in the slur's chain).
+  const headOf = new Map(); // note id → id of the first note of its chain
+  const allChords = score.parts.flatMap((p) => p.measures.flatMap((m) => m.voices.flatMap((v) => v.events)));
+  for (const chord of allChords) {
+    for (const n of chord) {
+      if (!n.slurred) continue;
+      for (const c of n.slurred) for (const x of c) if (!x.rest && !headOf.has(x.id)) headOf.set(x.id, n.id);
+    }
+  }
+  for (const chord of allChords) {
+    for (const n of chord) {
+      if (!n.tied) continue;
+      const head = headOf.get(n.id) ?? n.id;
+      for (const t of n.tied) if (!headOf.has(t.id) || t !== n) headOf.set(t.id, head);
+    }
+  }
+  // A chord carries on a chain when all its notes do; it is keyed by its first sounding note.
+  const carries = (sounding) => sounding.length && sounding.every((n) => headOf.has(n.id) && headOf.get(n.id) !== n.id);
+  const chainLen = new Map(); // chain id → total length
+  for (const chord of allChords) {
+    const sounding = chord.filter((n) => !n.rest && !n.grace);
+    if (!sounding.length) continue;
+    const h = headOf.get(sounding[0].id);
+    if (h && (h === sounding[0].id || carries(sounding))) chainLen.set(h, (chainLen.get(h) ?? 0) + sounding[0].ql);
   }
   return o.sections.map((range) => {
     let noteCount = 0;
@@ -57,9 +79,9 @@ export function buildBoxes(score, o) {
             const note = rest ? notes[0] : sounding[0];
             events.push({
               start: note.offset, end: note.offset + note.ql, rest,
-              cont: !rest && sounding.every((n) => n.tieStop && headOf.has(n.id)),
-              chain: headOf.get(note.id) ?? note.id,
-              hold: !rest && note.tied ? note.tied.reduce((sum, t) => sum + t.ql, 0) - note.ql : 0,
+              cont: !rest && carries(sounding),
+              chain: (!rest && carries(sounding) ? headOf.get(note.id) : null) ?? note.id,
+              hold: !rest && headOf.get(note.id) === note.id ? (chainLen.get(note.id) ?? note.ql) - note.ql : 0,
               ids: (rest ? notes : sounding).map((n) => n.id), note,
             });
             if (!rest) noteCount++;
